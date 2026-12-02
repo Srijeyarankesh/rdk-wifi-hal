@@ -461,7 +461,10 @@ static void create(wifi_vap_info_map_t map)
 static void reset(void)
 {
     memset(mld_vapidx, 0xff, sizeof(mld_vapidx));
-    memset(_vap_mld_unit, 0xff, sizeof(_vap_mld_unit));
+    /* As platform_mlo_init(): a VAP of no MLD has the unit UNDEFINED_MLD_ID. */
+    for (int i = 0; i < MAX_VAP; i++) {
+        _vap_mld_unit[i] = UNDEFINED_MLD_ID;
+    }
     memset(_mld_enable, 0, sizeof(_mld_enable));
     memset(_vap_enable, 0, sizeof(_vap_enable));
     memset(interfaces, 0, sizeof(interfaces));
@@ -476,7 +479,8 @@ int main(void)
     assert(bss_up[8] == 0 && mld_up[1] == 1); /* Up as a link of the MLD. */
     /* Repurposed: out of the MLD, up as a BSS of its own; the MLD keeps its other link. */
     create(vap_map(8, 0, "hotspot_secure_2g", WIFI_REPURPOSED_PRIVATE_2G_NAME, false, 255, 255));
-    assert(_vap_mld_unit[8] == -1 && mld_vapidx[1][0] == -1 && mld_vapidx[1][1] == 9);
+    assert(_vap_mld_unit[8] == UNDEFINED_MLD_ID && mld_vapidx[1][0] == -1 &&
+           mld_vapidx[1][1] == 9);
     assert(_vap_mld_unit[9] == 1 && _mld_enable[1]);
     assert(bss_up[8] == 1);
     /* A hotspot again: back in the MLD. */
@@ -486,7 +490,8 @@ int main(void)
     reset();
     create(vap_map(0, 0, "private_ssid_2g", "", true, 0, 2));
     create(vap_map(8, 0, "hotspot_secure_2g", WIFI_REPURPOSED_PRIVATE_2G_NAME, false, 255, 255));
-    assert(_vap_mld_unit[0] == 0 && mld_vapidx[0][0] == 0 && _vap_mld_unit[8] == -1);
+    assert(_vap_mld_unit[0] == 0 && mld_vapidx[0][0] == 0 &&
+           _vap_mld_unit[8] == UNDEFINED_MLD_ID);
     assert(bss_up[8] == 1 && bss_up[0] == 0 && mld_up[0] == 1);
     puts("repurposed VAP MLD tests passed");
     return 0;
