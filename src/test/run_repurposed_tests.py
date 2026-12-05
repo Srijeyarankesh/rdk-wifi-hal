@@ -6,6 +6,7 @@ platform functions are extracted so tests exercise production code without linki
 the complete vendor HAL/hostap libraries.
 """
 import pathlib
+import re
 import subprocess
 import tempfile
 import sys
@@ -256,8 +257,7 @@ with tempfile.TemporaryDirectory(prefix=".repurposed-test-", dir=repo) as work:
     work = pathlib.Path(work)
     unit = work / "test.c"
     unit.write_text(prelude + function + tests)
-    for target in ("TCXB7_PORT", "TCXB8_PORT", "XB10_PORT", "SCXER10_PORT", "SCXF10_PORT",
-                   "XER2_PORT"):
+    for target in ("TCXB8_PORT", "XB10_PORT", "SCXER10_PORT", "SCXF10_PORT", "XER2_PORT"):
         for naming in ([], ["-DNEWPLATFORM_PORT"]):
             executable = work / (target + "".join(naming))
             subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
@@ -513,3 +513,27 @@ with tempfile.TemporaryDirectory(prefix=".repurposed-mld-test-", dir=repo) as wo
                     "-DXB10_PORT", "-I" + str(halif), "-I" + str(repo / "src"), str(unit),
                     "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
+
+# The role per port and its BSS profile hook: the role gate takes exactly the platforms of the
+# feature, and every one of them that builds the Broadcom platform (platform.c) applies the BSS
+# profile through its driver info; XLE builds platform_xle.c, which has none.
+GATED = {"TCXB8_PORT", "XB10_PORT", "SCXER10_PORT", "SCXF10_PORT", "XER2_PORT", "XLE_PORT"}
+utils = (repo / "src/wifi_hal_nl80211_utils.c").read_text()
+gate = utils[utils.index("bool wifi_hal_is_private_2g_target("):]
+gate = gate[:gate.index("#else")]
+assert set(re.findall(r"defined\((\w+_PORT)\)", gate)) == GATED, gate
+table = utils[utils.index("const wifi_driver_info_t  driver_info = {"):]
+table = table[:table.index("\n};")]
+hooked, depth, port = set(), 0, None
+for line in table.split("\n"):
+    stripped = line.strip()
+    if stripped.startswith("#if"):
+        if depth == 0:
+            port = (re.findall(r"\w+_PORT", stripped) or [stripped])[0]
+        depth += 1
+    elif stripped.startswith("#endif"):
+        depth -= 1
+    elif stripped == "platform_set_repurposed_bss_profile,":
+        hooked.add(port)
+assert hooked == GATED - {"XLE_PORT"}, hooked
+print("repurposed role gate and BSS profile hook per port: %s" % ", ".join(sorted(GATED)))

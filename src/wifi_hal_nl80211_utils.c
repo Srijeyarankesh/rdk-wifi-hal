@@ -604,7 +604,7 @@ const wifi_driver_info_t  driver_info = {
     platform_get_radio_caps,
     platform_get_reg_domain,
     platform_set_beacon_prot,
-    platform_set_repurposed_bss_profile,
+    NULL,
 #endif
 
 #ifdef QCOM_ATH12K_PORT // for Qualcomm based platforms
@@ -861,7 +861,7 @@ const wifi_driver_info_t  driver_info = {
     platform_get_radio_caps,
     platform_get_reg_domain,
     platform_set_beacon_prot,
-    NULL,
+    platform_set_repurposed_bss_profile,
 #endif
 
 #ifdef SCXF10_PORT // for Broadcom based platforms
@@ -897,7 +897,7 @@ const wifi_driver_info_t  driver_info = {
     platform_get_radio_caps,
     platform_get_reg_domain,
     platform_set_beacon_prot,
-    NULL,
+    platform_set_repurposed_bss_profile,
 #endif
 
 #ifdef XER2_PORT // For XER2 Broadcom Platform
@@ -933,7 +933,7 @@ const wifi_driver_info_t  driver_info = {
     platform_get_radio_caps,
     platform_get_reg_domain,
     platform_set_beacon_prot,
-    NULL,
+    platform_set_repurposed_bss_profile,
 #endif
 
 #ifdef CMXB7_PORT
@@ -1716,7 +1716,8 @@ int get_private_2g_vap_index(void)
  *   common path like any VAP (wifi_hal_createVAP(), platform_create_vap()),
  * - the private bridge (nl80211_create_bridge()),
  * - the per BSS driver settings of the private BSS that are not part of a VAP configuration
- *   (platform_set_repurposed_bss_profile()),
+ *   (platform_set_repurposed_bss_profile() of the Broadcom platform; the XLE platform has none,
+ *   its private only driver settings are radio wide),
  * - the WPS device of the private VAPs (UUID, RF bands) when its WPS is on: hostapd runs it in
  *   their sessions (wifi_hal_wps_init()); NVRAM shows no WPS for it (platform_create_vap()),
  * - no hotspot feature (connected building) and no steering list
@@ -1726,8 +1727,8 @@ int get_private_2g_vap_index(void)
  */
 bool wifi_hal_is_private_2g_target(const wifi_vap_info_t *vap)
 {
-#if defined(TCXB7_PORT) || defined(TCXB8_PORT) || defined(XB10_PORT) || defined(SCXER10_PORT) || \
-    defined(SCXF10_PORT) || defined(XER2_PORT)
+#if defined(TCXB8_PORT) || defined(XB10_PORT) || defined(SCXER10_PORT) || defined(SCXF10_PORT) || \
+    defined(XER2_PORT) || defined(XLE_PORT)
     return vap != NULL && vap->vap_mode == wifi_vap_mode_ap &&
         strncmp(vap->vap_name, "hotspot_secure_2g", sizeof(vap->vap_name)) == 0;
 #else
