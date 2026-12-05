@@ -10,6 +10,9 @@ replaced by the MAC itself, so two UUIDs are equal exactly when they come from t
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
+sys.dont_write_bytecode = True  # no __pycache__ in the source tree
+from repurposed_role_source import ROLE_SOURCE
 
 repo = Path(__file__).resolve().parents[2]
 halif = repo.parent / "rdkb-halif-wifi/include"
@@ -37,7 +40,7 @@ prelude = r"""
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "wifi_hal_repurposed.h"
+""" + ROLE_SOURCE + r"""
 #ifndef RETURN_OK
 #define RETURN_OK 0
 #endif

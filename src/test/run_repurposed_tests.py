@@ -8,6 +8,9 @@ the complete vendor HAL/hostap libraries.
 import pathlib
 import subprocess
 import tempfile
+import sys
+sys.dont_write_bytecode = True  # no __pycache__ in the source tree
+from repurposed_role_source import ROLE_SOURCE
 
 repo = pathlib.Path(__file__).resolve().parents[2]
 halif = repo.parent / "rdkb-halif-wifi" / "include"
@@ -39,7 +42,7 @@ prelude = r"""
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "wifi_hal_repurposed.h"
+""" + ROLE_SOURCE + r"""
 #define RETURN_OK 0
 #define RETURN_ERR -1
 #define NVRAM_NAME_SIZE 64
@@ -274,7 +277,7 @@ bridge_prelude = r"""
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include "wifi_hal_repurposed.h"
+""" + ROLE_SOURCE + r"""
 #define IFNAMSIZ 16
 #define OVS_MODULE "ovs"
 #define F_OK 0
@@ -402,7 +405,7 @@ mld_prelude = r"""
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include "wifi_hal_repurposed.h"
+""" + ROLE_SOURCE + r"""
 #define RETURN_OK 0
 #define RETURN_ERR -1
 #define MAX_MLO_RADIOS (4)

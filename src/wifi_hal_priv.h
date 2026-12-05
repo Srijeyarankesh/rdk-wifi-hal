@@ -69,7 +69,6 @@
 #include "wifi_hal.h"
 #include "wifi_hal_sta.h"
 #include "wifi_hal_rdk_framework.h"
-#include "wifi_hal_repurposed.h"
 #include "wifi_hal_wnm_rrm.h"
 #include "collection.h"
 #include "driver.h"
@@ -1280,6 +1279,12 @@ int wifi_drv_send_mlme(void *priv, const u8 *data,
 BOOL is_wifi_hal_vap_private(UINT ap_index);
 bool is_wifi_hal_vap_hotspot_secure_2g(unsigned int ap_index);
 int get_private_2g_vap_index(void);
+/* The runtime role that OneWifi gives the secure 2.4 GHz hotspot VAP, repurposed as a private
+ * VAP, in wifi_vap_info_t.repurposed_vap_name. OneWifi sets the same name (include/wifi_base.h). */
+#define WIFI_REPURPOSED_PRIVATE_2G_NAME "private_ssid_2g_compat"
+bool wifi_hal_is_private_2g_target(const wifi_vap_info_t *vap);
+bool wifi_hal_is_repurposed_private_2g(const wifi_vap_info_t *vap);
+bool wifi_hal_repurposed_private_2g_valid(const wifi_vap_info_t *vap);
 BOOL is_wifi_hal_vap_xhs(UINT ap_index);
 BOOL is_wifi_hal_vap_hotspot(UINT ap_index);
 BOOL is_wifi_hal_vap_hotspot_open(UINT ap_index);
@@ -1390,6 +1395,16 @@ void wifi_hal_stats_print(wifi_hal_stats_log_level_t level, const char *format, 
 #define wifi_hal_dbg_print(format, ...)  wifi_hal_print(WIFI_HAL_LOG_LVL_DEBUG, format, ##__VA_ARGS__)
 #define wifi_hal_info_print(format, ...)  wifi_hal_print(WIFI_HAL_LOG_LVL_INFO, format, ##__VA_ARGS__)
 #define wifi_hal_error_print(format, ...)  wifi_hal_print(WIFI_HAL_LOG_LVL_ERROR, format, ##__VA_ARGS__)
+
+/* Every log line of the repurposed private VAP path starts with this tag, in the HAL and in
+ * OneWifi, so that one grep follows a request from OneWifi through the HAL to the driver. */
+#define WIFI_REPURPOSED_LOG_TAG "SREESH"
+#define wifi_hal_repurposed_info(format, ...)                                                 \
+    wifi_hal_info_print(WIFI_REPURPOSED_LOG_TAG ": %s:%d: " format, __func__, __LINE__,      \
+        ##__VA_ARGS__)
+#define wifi_hal_repurposed_error(format, ...)                                                \
+    wifi_hal_error_print(WIFI_REPURPOSED_LOG_TAG ": %s:%d: " format, __func__, __LINE__,     \
+        ##__VA_ARGS__)
 
 //wifi_halstats
 #define wifi_hal_stats_dbg_print(format, ...)  wifi_hal_stats_print(WIFI_HAL_STATS_LOG_LVL_DEBUG, format, ##__VA_ARGS__)

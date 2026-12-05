@@ -9,6 +9,9 @@ the rules of the XB10 kernel (cfg80211, 5.15) and of hostapd 2.11 that the role 
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
+sys.dont_write_bytecode = True  # no __pycache__ in the source tree
+from repurposed_role_source import ROLE_SOURCE
 repo = Path(__file__).resolve().parents[2]
 halif = repo.parent / "rdkb-halif-wifi/include"
 
@@ -30,7 +33,7 @@ prelude = r"""
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "wifi_hal_repurposed.h"
+""" + ROLE_SOURCE + r"""
 #define TRUE 1
 #define FALSE 0
 #define NUM_VAPS 24

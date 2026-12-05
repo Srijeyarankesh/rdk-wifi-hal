@@ -4,6 +4,9 @@ wifi_hal_createVAP() itself is run by run_repurposed_create_vap_tests.py."""
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
+sys.dont_write_bytecode = True  # no __pycache__ in the source tree
+from repurposed_role_source import ROLE_SOURCE
 repo = Path(__file__).resolve().parents[2]
 halif = repo.parent / "rdkb-halif-wifi/include"
 def extract(path, name, result="int"):
@@ -23,7 +26,7 @@ prelude = r"""
 #include <stdio.h>
 #include <pthread.h>
 #include <string.h>
-#include "wifi_hal_repurposed.h"
+""" + ROLE_SOURCE + r"""
 #define RETURN_OK 0
 #define RETURN_ERR -1
 #define BUFLEN_256 256
