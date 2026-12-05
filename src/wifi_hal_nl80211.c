@@ -4490,6 +4490,24 @@ int nl80211_set_mac(wifi_interface_info_t *interface)
     return 0;
 }
 
+/* if_name is the interface of a VAP that the repurposed private role involves */
+static bool wifi_hal_repurposed_role_interface(const char *if_name)
+{
+    wifi_interface_info_t *interface;
+    unsigned int i;
+
+    for (i = 0; i < g_wifi_hal.num_radios; i++) {
+        interface = hash_map_get_first(g_wifi_hal.radio_info[i].interface_map);
+        while (interface != NULL) {
+            if (strcmp(interface->name, if_name) == 0) {
+                return interface->repurposed_role_involved;
+            }
+            interface = hash_map_get_next(g_wifi_hal.radio_info[i].interface_map, interface);
+        }
+    }
+    return false;
+}
+
 int nl80211_remove_from_bridge(const char *if_name)
 {
     struct nl_sock *sk;
@@ -4508,9 +4526,6 @@ int nl80211_remove_from_bridge(const char *if_name)
     }
 
     sk = nl_socket_alloc();
-    if (sk == NULL) {
-        return -1;
-    }
 
     if (nl_connect(sk, NETLINK_ROUTE)) {
         wifi_hal_error_print("Unable to connect socket");
@@ -4535,10 +4550,11 @@ int nl80211_remove_from_bridge(const char *if_name)
         return -1;
     }
 
-    /* The interface can already be detached, including after removing an OVS port. */
-    if (rtnl_link_get_master(device) != 0 && rtnl_link_release(sk, device)) {
+    /* The repurposed VAP can already be detached, including after removing an OVS port; any
+     * other interface is released as before. */
+    if ((rtnl_link_get_master(device) != 0 || !wifi_hal_repurposed_role_interface(if_name)) &&
+        rtnl_link_release(sk, device)) {
         wifi_hal_error_print("%s:%d:Unable to release interface:%s \n", __func__, __LINE__, if_name);
-        rtnl_link_put(device);
         nl_cache_free(link_cache);
         nl_socket_free(sk);
         return -1;

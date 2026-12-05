@@ -642,7 +642,8 @@ int platform_bss_up(int vap_index, bool up)
 
         /* A failed role change (to or from the repurposed private role) leaves the target BSS
          * stopped while _vap_enable may still be set; an unrelated update must not bring it up. */
-        if (up && interface != NULL && wifi_hal_is_private_2g_target(&interface->vap_info) &&
+        if (up && interface != NULL && interface->repurposed_role_involved &&
+            wifi_hal_is_private_2g_target(&interface->vap_info) &&
             (!interface->vap_info.u.bss_info.enabled || !interface->bss_started)) {
             wifi_hal_repurposed_info("vap index:%d BSS kept down: enabled:%d bss_started:%d\n",
                 vap_index, interface->vap_info.u.bss_info.enabled, interface->bss_started);

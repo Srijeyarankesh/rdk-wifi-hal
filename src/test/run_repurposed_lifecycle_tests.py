@@ -50,6 +50,7 @@ struct hostapd_iface { int dummy; };
 struct hostapd_data { struct hostapd_iface *iface; struct hostapd_bss_config *conf; };
 typedef struct {
     char name[32]; wifi_vap_info_t vap_info; bool in_reconf, bss_started; int beacon_set;
+    bool repurposed_role_involved;
     struct { struct { struct hostapd_data hapd; } ap; } u;
 } wifi_interface_info_t;
 typedef struct { int index; bool configured; struct { bool enable; } oper_param; } wifi_radio_info_t;
@@ -117,6 +118,7 @@ static void reset(void)
     target.vap_info.u.bss_info.enabled = true;
     strcpy(target.vap_info.vap_name, "hotspot_secure_2g");
     strcpy(target.vap_info.repurposed_vap_name, WIFI_REPURPOSED_PRIVATE_2G_NAME);
+    target.repurposed_role_involved = true;
     strcpy(target.vap_info.bridge_name, "brlan0");
     ups = driver_reads = driver_sets = 0;
     memset(_vap_enable, 0, sizeof(_vap_enable));
@@ -189,6 +191,21 @@ int main(void)
     target.vap_info.repurposed_vap_name[0] = '\0';
     target.bss_started = true;
     assert(platform_bss_up(8, true) == 0 && driver_reads == 1 && driver_sets == 1);
+    /* A hotspot BSS the role never involved (the feature not used) is brought up as before,
+     * also disabled or not started: the guard acts only for the role. */
+    reset();
+    target.repurposed_role_involved = false;
+    target.vap_info.repurposed_vap_name[0] = '\0';
+    target.vap_info.u.bss_info.enabled = false;
+    _vap_enable[8] = 1;
+    assert(platform_bss_up(8, true) == 0 && _vap_enable[8] == 1 && driver_reads == 1 &&
+        driver_sets == 1);
+    reset();
+    target.repurposed_role_involved = false;
+    target.vap_info.repurposed_vap_name[0] = '\0';
+    _vap_enable[8] = 1;
+    assert(platform_bss_up(8, true) == 0 && _vap_enable[8] == 1 && driver_reads == 1 &&
+        driver_sets == 1);
     /* reload_interface deinitializes when the AP cannot be disabled (STOP_AP on an AP that does
      * not run), for the hotspot and the repurposed VAP alike. */
     reset();

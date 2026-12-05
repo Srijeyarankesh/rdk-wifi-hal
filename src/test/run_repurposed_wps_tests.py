@@ -108,6 +108,7 @@ typedef struct {
     wifi_vap_info_t vap_info;
     struct { struct { struct hostapd_bss_config conf; } ap; } u;
     char config_methods[WPS_METHODS_SIZE], ap_pin[WPS_PIN_SIZE]; /* init_radius_config() */
+    bool repurposed_role_involved;
 } wifi_interface_info_t;
 typedef struct {
     unsigned int index;
@@ -237,10 +238,15 @@ static void set_wps(unsigned int index, bool enable, unsigned int methods, const
     snprintf(wps->pin, sizeof(wps->pin), "%s", pin);
 }
 
+/* the role taken, or left: wifi_hal_createVAP() keeps repurposed_role_involved set while the
+ * target leaves the role, when hostapd is configured */
 static void set_role(bool role)
 {
     snprintf(interfaces[8].vap_info.repurposed_vap_name, sizeof(interfaces[8].vap_info.repurposed_vap_name),
         "%s", role ? WIFI_REPURPOSED_PRIVATE_2G_NAME : "");
+    if (role) {
+        interfaces[8].repurposed_role_involved = true;
+    }
 }
 
 /* update_hostap_bss() */
@@ -332,6 +338,16 @@ static void test_wps_init(void)
 #endif
         assert(strstr(logbuf, "12345670") == NULL); /* the PIN is never logged */
     }
+
+    /* a hotspot the role never involved (the feature not used): its WPS UUID is left as is, as
+     * before the feature */
+    reset();
+    set_wps(8, true, WIFI_ONBOARDINGMETHODS_PUSHBUTTON, "");
+    target = apply(8);
+    assert(target->wps_state == WPS_STATE_CONFIGURED && uuid_of(target, 8));
+    set_wps(8, false, 0, "");
+    target = apply(8);
+    assert(target->wps_state == 0 && uuid_of(target, 8));
 
     /* the target over hotspot, role, hotspot, role: the UUID follows the role it has */
     reset();

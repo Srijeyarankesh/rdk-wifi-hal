@@ -83,6 +83,7 @@ typedef struct {
     /* kernel and network state of the fake */
     bool netdev_up, ap_started, acl_programmed;
     char bridge[32];
+    bool repurposed_role_involved;
 } wifi_interface_info_t;
 typedef struct {
     int index;
@@ -341,6 +342,7 @@ int main(void)
     assert(logged(WIFI_REPURPOSED_LOG_TAG ": wifi_hal_createVAP:"));
     assert(logged("takes the repurposed private role") && logged("role change applied"));
     assert(!logged("role change failed"));
+    assert(interfaces[8].repurposed_role_involved);
 
     /* Reapply: the role is kept with a new configuration. */
     memset(logbuf, 0, sizeof(logbuf));
@@ -356,6 +358,8 @@ int main(void)
     assert(interfaces[8].acl_programmed && profile_calls == 3 && profile_role == 0);
     assert(steering_calls[8] == 1 && logged("leaves the repurposed private role"));
     assert(!wifi_hal_is_repurposed_private_2g(&interfaces[8].vap_info));
+    /* out of the role: the hotspot VAP of before, which the target-only paths leave alone */
+    assert(!interfaces[8].repurposed_role_involved);
 
     /* First create at boot: nothing runs yet. */
     reset();

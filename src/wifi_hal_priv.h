@@ -541,6 +541,9 @@ typedef struct wifi_interface_info_t {
     wifi_vap_info_t vap_info;
     bool vap_initialized;
     bool bss_started;
+    /* the target holds the repurposed private role or a change of the role did not complete
+     * (wifi_hal_createVAP()); never set while the feature is not used */
+    bool repurposed_role_involved;
     bool vap_configured; // important flag, flag = true means that hostap is configured for this and
                          // interface is ready to receive 802.11 data frames
     bool bridge_configured;

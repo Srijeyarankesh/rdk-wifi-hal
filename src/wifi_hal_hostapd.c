@@ -1086,12 +1086,15 @@ static void wifi_hal_wps_init(wifi_radio_info_t *radio, wifi_vap_info_t *vap,
     wifi_vap_type_t vap_type;
     wifi_radio_info_t *radio_iter;
     wifi_interface_info_t *interface_iter;
+    wifi_interface_info_t *interface;
 
     conf->wps_state = 0;
     conf->wps_rf_bands = 0;
 
     /* the UUID of the target is the one of the role it has now: derived again below */
-    if (wifi_hal_is_private_2g_target(vap)) {
+    if (wifi_hal_is_private_2g_target(vap) &&
+        ((interface = get_interface_by_vap_index(vap->vap_index)) != NULL) &&
+        interface->repurposed_role_involved) {
         memset(conf->uuid, 0, sizeof(conf->uuid));
     }
 

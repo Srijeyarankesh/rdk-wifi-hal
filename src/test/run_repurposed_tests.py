@@ -297,6 +297,10 @@ static struct rtnl_link bridge, device;
 static wifi_vap_info_t config;
 static int ovs_on, ovs_port, ovs_bridge, create_error, add_error, release_error;
 static int adds, deletes, attaches, releases;
+/* the interface is one the repurposed private role involves (wifi_hal_nl80211.c) */
+static bool role_involved;
+static bool wifi_hal_repurposed_role_interface(const char *if_name)
+{ (void)if_name; return role_involved; }
 static int fake_access(const char *path, int mode)
 { (void)path; (void)mode; return ovs_on ? 0 : -1; }
 static int ovs_if_get_br(char *name, const char *ifname)
@@ -344,6 +348,7 @@ static void reset(void)
     ovs_on = ovs_bridge = 1;
     ovs_port = create_error = add_error = release_error = 0;
     adds = deletes = attaches = releases = device.master = 0;
+    role_involved = true;
 }
 int main(void)
 {
@@ -381,6 +386,21 @@ int main(void)
     reset();
     device.master = 42; release_error = 1;
     assert(nl80211_remove_from_bridge("wl0.5") != 0);
+    /* An interface the role does not involve is released as before, attached or not. */
+    reset();
+    role_involved = false;
+    ovs_port = 1;
+    assert(nl80211_remove_from_bridge("wl0.5") == 0);
+    assert(deletes == 1 && releases == 1);
+    reset();
+    role_involved = false;
+    device.master = 42;
+    assert(nl80211_remove_from_bridge("wl0.5") == 0 && releases == 1);
+    assert(nl80211_remove_from_bridge("wl0.5") == 0 && releases == 2);
+    reset();
+    role_involved = false;
+    release_error = 1;
+    assert(nl80211_remove_from_bridge("wl0.5") != 0 && releases == 1);
     puts("repurposed VAP bridge tests passed");
     return 0;
 }

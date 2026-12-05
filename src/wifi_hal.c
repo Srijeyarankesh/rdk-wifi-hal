@@ -1657,6 +1657,7 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
 #if defined(RDKB_ONE_WIFI_PROD)
             char accelerated_ifname[IFNAMSIZ];
 #endif
+            interface->repurposed_role_involved = true;
             /* Stop the BSS and release its hostap security state before it moves to the
              * other bridge and security profile. Taking the interface down below also stops an AP
              * that the disable request could not. */
@@ -2122,6 +2123,8 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
         }
 #endif
         if (repurposed_apply) {
+            // out of the role once the target left it: the hotspot VAP of before again
+            interface->repurposed_role_involved = wifi_hal_is_repurposed_private_2g(vap);
             wifi_hal_repurposed_info("vap index:%d interface:%s role change applied: role:%d "
                 "bss_started:%d enabled:%d bridge:'%s'\n", vap->vap_index, interface->name,
                 wifi_hal_is_repurposed_private_2g(vap), interface->bss_started,
