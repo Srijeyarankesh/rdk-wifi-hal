@@ -640,6 +640,7 @@ const wifi_driver_info_t  driver_info = {
     platform_get_radio_caps,
     platform_get_reg_domain,
     platform_set_beacon_prot,
+    NULL,
 #endif /* QCOM_ATH12K_PORT */
 
 #if defined(VNTXER5_PORT)
