@@ -157,6 +157,3 @@ endif
 
 endif #WIFI_EMULATOR
 
-
-EXTRA_DIST = test/run_repurposed_tests.py test/run_repurposed_lifecycle_tests.py \
-    test/repurposed_role_source.py
