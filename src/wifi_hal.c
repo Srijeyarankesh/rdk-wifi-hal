@@ -1400,8 +1400,8 @@ static void wifi_hal_private_2g_apply_failed(wifi_interface_info_t *interface, c
     if (interface == NULL) {
         return;
     }
-    wifi_hal_repurposed_error("interface:%s role change failed (%s): BSS stopped, unbridged and "
-        "disabled\n", interface->name, step);
+    wifi_hal_error_print("%s:%d: interface:%s role change failed (%s): BSS stopped, unbridged and "
+        "disabled\n", __func__, __LINE__, interface->name, step);
     /* Disabled first: the link events of the unbridging must not attach it again, also when the
      * BSS could not be stopped (wifi_hal_repurposed_keep_bridge()). */
     interface->vap_info.u.bss_info.enabled = false;
@@ -1422,8 +1422,9 @@ static int wifi_hal_private_2g_activate(wifi_interface_info_t *interface,
     wifi_vap_info_t *vap = &interface->vap_info;
 
     interface->in_reconf = false;
-    wifi_hal_repurposed_info("interface:%s radio configured:%d enabled:%d bss enabled:%d\n",
-        interface->name, radio->configured, radio->oper_param.enable, vap->u.bss_info.enabled);
+    wifi_hal_dbg_print("%s:%d: interface:%s radio configured:%d enabled:%d bss enabled:%d\n",
+        __func__, __LINE__, interface->name, radio->configured, radio->oper_param.enable,
+        vap->u.bss_info.enabled);
     if (radio->configured && radio->oper_param.enable && vap->u.bss_info.enabled) {
         return nl80211_interface_enable(interface->name, true);
     }
@@ -1543,18 +1544,18 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
         }
         if (!wifi_hal_repurposed_private_2g_valid(vap) ||
             !is_wifi_hal_vap_hotspot_secure_2g(vap->vap_index) || vap->radio_index != index) {
-            wifi_hal_repurposed_error("vap index:%d name:%s on radio index:%d (vap radio:%d) "
+            wifi_hal_error_print("%s:%d: vap index:%d name:%s on radio index:%d (vap radio:%d) "
                 "invalid repurposed private VAP request: wps:%d mld:%d btm:%d hotspot:%d "
-                "enabled:%d bridge:'%s'\n", vap->vap_index, vap->vap_name, index,
-                vap->radio_index, vap->u.bss_info.wps.enable,
+                "enabled:%d bridge:'%s'\n", __func__, __LINE__, vap->vap_index, vap->vap_name,
+                index, vap->radio_index, vap->u.bss_info.wps.enable,
                 vap->u.bss_info.mld_info.common_info.mld_enable,
                 vap->u.bss_info.bssTransitionActivated, vap->u.bss_info.bssHotspot,
                 vap->u.bss_info.enabled, vap->bridge_name);
             return WIFI_HAL_INVALID_ARGUMENTS;
         }
-        wifi_hal_repurposed_info("vap index:%d name:%s radio index:%d role request: enabled:%d "
-            "bridge:%s security mode:%d encr:%d mac filter:%d/%d\n", vap->vap_index,
-            vap->vap_name, index, vap->u.bss_info.enabled, vap->bridge_name,
+        wifi_hal_dbg_print("%s:%d: vap index:%d name:%s radio index:%d role request: enabled:%d "
+            "bridge:%s security mode:%d encr:%d mac filter:%d/%d\n", __func__, __LINE__,
+            vap->vap_index, vap->vap_name, index, vap->u.bss_info.enabled, vap->bridge_name,
             vap->u.bss_info.security.mode, vap->u.bss_info.security.encr,
             vap->u.bss_info.mac_filter_enable, vap->u.bss_info.mac_filter_mode);
         repurposed_request = true;
@@ -1565,8 +1566,8 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
             vap = &map->vap_array[i];
             if (vap->vap_mode == wifi_vap_mode_ap &&
                 validate_wifi_interface_vap_info_params(vap, msg, sizeof(msg)) != RETURN_OK) {
-                wifi_hal_repurposed_error("vap index:%d of the role request map: %s\n",
-                    vap->vap_index, msg);
+                wifi_hal_error_print("%s:%d: vap index:%d of the role request map: %s\n", __func__,
+                    __LINE__, vap->vap_index, msg);
                 return WIFI_HAL_INVALID_ARGUMENTS;
             }
         }
@@ -1593,8 +1594,8 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
             wifi_hal_error_print("%s:%d: radio index:%d pre-create vap failed rc:%d\n", __func__,
                 __LINE__, index, ret);
             if (repurposed_request) {
-                wifi_hal_repurposed_error("radio index:%d platform pre-create failed:%d\n", index,
-                    ret);
+                wifi_hal_error_print("%s:%d: radio index:%d platform pre-create failed:%d\n",
+                    __func__, __LINE__, index, ret);
             }
             return ret;
         }
@@ -1631,8 +1632,8 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
         if (repurposed_apply) {
             bool held = interface != NULL && wifi_hal_is_repurposed_private_2g(&interface->vap_info);
 
-            wifi_hal_repurposed_info("vap index:%d %s the repurposed private role: interface:%s "
-                "bss_started:%d vap_initialized:%d\n", vap->vap_index,
+            wifi_hal_dbg_print("%s:%d: vap index:%d %s the repurposed private role: interface:%s "
+                "bss_started:%d vap_initialized:%d\n", __func__, __LINE__, vap->vap_index,
                 !held ? "takes" : (wifi_hal_is_repurposed_private_2g(vap) ? "keeps" : "leaves"),
                 interface != NULL ? interface->name : "(new)",
                 interface != NULL && interface->bss_started,
@@ -1645,8 +1646,8 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
                 wifi_hal_error_print("%s:%d: vap index:%d failed to create interface\n", __func__,
                     __LINE__, vap->vap_index);
                 if (repurposed_apply) {
-                    wifi_hal_repurposed_error("vap index:%d failed to create the interface\n",
-                        vap->vap_index);
+                    wifi_hal_error_print("%s:%d: vap index:%d failed to create the interface\n",
+                        __func__, __LINE__, vap->vap_index);
                     return RETURN_ERR;
                 }
                 continue;
@@ -1683,8 +1684,9 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
                 NULL) {
                 set_repurposed_bss_profile_fn(interface, vap);
             }
-            wifi_hal_repurposed_info("interface:%s stopped and unbridged, applying bridge:'%s' "
-                "enabled:%d\n", interface->name, vap->bridge_name, vap->u.bss_info.enabled);
+            wifi_hal_dbg_print("%s:%d: interface:%s stopped and unbridged, applying bridge:'%s' "
+                "enabled:%d\n", __func__, __LINE__, interface->name, vap->bridge_name,
+                vap->u.bss_info.enabled);
         }
 
 #ifdef NL80211_ACL
@@ -2059,8 +2061,8 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
                     failed_step = "set the ACL";
                     goto vap_apply_failed;
                 }
-                wifi_hal_repurposed_info("interface:%s ACL set: filter:%d mode:%d entries:%d\n",
-                    interface_name, vap->u.bss_info.mac_filter_enable,
+                wifi_hal_dbg_print("%s:%d: interface:%s ACL set: filter:%d mode:%d entries:%d\n",
+                    __func__, __LINE__, interface_name, vap->u.bss_info.mac_filter_enable,
                     vap->u.bss_info.mac_filter_mode,
                     interface->acl_map != NULL ? (int)hash_map_count(interface->acl_map) : 0);
             } else if (set_acl == 1) {
@@ -2125,9 +2127,9 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
         if (repurposed_apply) {
             // out of the role once the target left it: the hotspot VAP of before again
             interface->repurposed_role_involved = wifi_hal_is_repurposed_private_2g(vap);
-            wifi_hal_repurposed_info("vap index:%d interface:%s role change applied: role:%d "
-                "bss_started:%d enabled:%d bridge:'%s'\n", vap->vap_index, interface->name,
-                wifi_hal_is_repurposed_private_2g(vap), interface->bss_started,
+            wifi_hal_info_print("%s:%d: vap index:%d interface:%s role change applied: role:%d "
+                "bss_started:%d enabled:%d bridge:'%s'\n", __func__, __LINE__, vap->vap_index,
+                interface->name, wifi_hal_is_repurposed_private_2g(vap), interface->bss_started,
                 vap->u.bss_info.enabled, vap->bridge_name);
         }
         continue;
@@ -2143,8 +2145,8 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
             radio->index);
         int platform_ret = set_vap_params_fn(index, map);
         if (repurposed_request && platform_ret != RETURN_OK) {
-            wifi_hal_repurposed_error("radio index:%d platform create failed:%d\n", index,
-                platform_ret);
+            wifi_hal_error_print("%s:%d: radio index:%d platform create failed:%d\n", __func__,
+                __LINE__, index, platform_ret);
             for (i = 0; i < map->num_vaps; i++) {
                 if (wifi_hal_is_repurposed_private_2g(&map->vap_array[i])) {
                     wifi_hal_private_2g_apply_failed(

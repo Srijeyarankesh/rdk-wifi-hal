@@ -4762,18 +4762,19 @@ static void wifi_hal_repurposed_keep_bridge(wifi_interface_info_t *interface)
         return;
     }
 
-    wifi_hal_repurposed_info("interface:%s is not in bridge:%s (master:'%s' ovs bridge:'%s'), "
-        "attaching it again\n", interface->name, vap->bridge_name, master, ovs_brname);
+    wifi_hal_info_print("%s:%d: interface:%s is not in bridge:%s (master:'%s' ovs bridge:'%s'), "
+        "attaching it again\n", __func__, __LINE__, interface->name, vap->bridge_name, master,
+        ovs_brname);
     /* A Linux bridge takes no interface that has a master. */
     if (master[0] != '\0' && strcmp(master, "ovs-system") != 0 &&
         nl80211_remove_from_bridge(interface->name) != RETURN_OK) {
-        wifi_hal_repurposed_error("interface:%s failed to leave bridge:%s\n", interface->name,
-            master);
+        wifi_hal_error_print("%s:%d: interface:%s failed to leave bridge:%s\n", __func__, __LINE__,
+            interface->name, master);
         return;
     }
     if (nl80211_create_bridge(interface->name, vap->bridge_name) != 0) {
-        wifi_hal_repurposed_error("interface:%s failed to join bridge:%s\n", interface->name,
-            vap->bridge_name);
+        wifi_hal_error_print("%s:%d: interface:%s failed to join bridge:%s\n", __func__, __LINE__,
+            interface->name, vap->bridge_name);
     }
 }
 

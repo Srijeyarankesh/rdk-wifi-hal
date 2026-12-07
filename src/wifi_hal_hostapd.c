@@ -1072,8 +1072,8 @@ static int wifi_hal_get_wps_vap_type(wifi_vap_info_t *vap, wifi_vap_type_t vap_t
     private_index = get_private_2g_vap_index();
     if (private_index < 0 ||
         (interface = get_interface_by_vap_index((unsigned int)private_index)) == NULL) {
-        wifi_hal_repurposed_error("%s: no private 2.4 GHz interface for its wps device\n",
-            vap->vap_name);
+        wifi_hal_error_print("%s:%d: %s: no private 2.4 GHz interface for its wps device\n",
+            __func__, __LINE__, vap->vap_name);
         return -1;
     }
     return wifi_hal_get_vap_interface_type(interface->vap_info.vap_name, vap_type);
@@ -1099,10 +1099,6 @@ static void wifi_hal_wps_init(wifi_radio_info_t *radio, wifi_vap_info_t *vap,
     }
 
     if (!wifi_hal_is_wps_enabled(radio, vap, conf)) {
-        if (wifi_hal_is_repurposed_private_2g(vap)) {
-            wifi_hal_repurposed_info("%s: wps off, enable:%d hidden ssid:%d\n", conf->iface,
-                vap->u.bss_info.wps.enable, conf->ignore_broadcast_ssid);
-        }
         return;
     }
 
@@ -1155,12 +1151,6 @@ static void wifi_hal_wps_init(wifi_radio_info_t *radio, wifi_vap_info_t *vap,
 
     conf->wps_cred_processing = 1;
     conf->pbc_in_m1 = 1;
-
-    if (wifi_hal_is_repurposed_private_2g(vap)) {
-        wifi_hal_repurposed_info("%s: wps_state:%d methods:0x%x wps device of %s rf_bands:0x%x\n",
-            conf->iface, conf->wps_state, (unsigned int)vap->u.bss_info.wps.methods, vap_type,
-            conf->wps_rf_bands);
-    }
 }
 #endif /* defined(CONFIG_WPS) */
 
@@ -1364,19 +1354,6 @@ int update_hostap_bss(wifi_interface_info_t *interface)
         wifi_hal_error_print("%s:%d:update_security_config failed \n", __func__, __LINE__);
         return RETURN_ERR;
     }
-    if (wifi_hal_is_repurposed_private_2g(vap)) {
-        wifi_hal_repurposed_info("%s: hostapd security mode:%d wpa:%d key_mgmt:0x%x "
-            "pairwise:0x%x\n", conf->iface, vap->u.bss_info.security.mode, conf->wpa,
-            (unsigned int)conf->wpa_key_mgmt, (unsigned int)conf->wpa_pairwise);
-#ifdef CONFIG_IEEE80211W
-        wifi_hal_repurposed_info("%s: hostapd ieee80211w:%d\n", conf->iface, (int)conf->ieee80211w);
-#endif
-#if HOSTAPD_VERSION >= 210
-        wifi_hal_repurposed_info("%s: hostapd RSN override key_mgmt:0x%x ieee80211w:%d sae_pwe:%d\n",
-            conf->iface, (unsigned int)conf->wpa_key_mgmt_rsno, (int)conf->ieee80211w_rsno,
-            (int)conf->sae_pwe);
-#endif
-    }
 #if 0
 #ifdef CONFIG_IEEE80211W
     bss->ieee80211w = vap->u.bss_info.mfp;
@@ -1422,12 +1399,6 @@ int update_hostap_bss(wifi_interface_info_t *interface)
     // rdk_greylist
 #ifdef FEATURE_SUPPORT_RADIUSGREYLIST
     conf->rdk_greylist = vap->u.bss_info.network_initiated_greylist;
-#ifndef QCOM_ATH12K_PORT
-    if (wifi_hal_is_repurposed_private_2g(vap)) {
-        wifi_hal_repurposed_info("%s: connected_building:%d rdk_greylist:%d\n", conf->iface,
-            conf->connected_building_avp, conf->rdk_greylist);
-    }
-#endif /* !QCOM_ATH12K_PORT */
     if (conf->rdk_greylist) {
         wifi_hal_dbg_print("%s:%d:rdk_grey_list is %d  and ifacename is %s\n", __func__, __LINE__, conf->rdk_greylist, conf->iface);
         int vlan_id = get_ap_vlan_id(conf->iface);
