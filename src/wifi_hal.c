@@ -1601,6 +1601,10 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
                 wifi_hal_error_print("%s:%d:Failed to validate interface vap_info params for "
                                      "vap_index: %d on radio index: %d. %s\n",
                     __func__, __LINE__, vap->vap_index, index, msg);
+                interface = get_interface_by_vap_index(vap->vap_index);
+                if (interface != NULL && wifi_hal_is_repurposed_private_2g(&interface->vap_info)) {
+                    wifi_hal_private_2g_apply_failed(interface, "validate the configuration");
+                }
                 return WIFI_HAL_INVALID_ARGUMENTS;
             }
         }
