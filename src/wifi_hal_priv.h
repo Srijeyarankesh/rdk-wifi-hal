@@ -541,8 +541,6 @@ typedef struct wifi_interface_info_t {
     wifi_vap_info_t vap_info;
     bool vap_initialized;
     bool bss_started;
-    /* the target holds the repurposed private role or a change of the role did not complete
-     * (wifi_hal_createVAP()); never set while the feature is not used */
     bool repurposed_role_involved;
     bool vap_configured; // important flag, flag = true means that hostap is configured for this and
                          // interface is ready to receive 802.11 data frames
@@ -1282,8 +1280,6 @@ int wifi_drv_send_mlme(void *priv, const u8 *data,
 BOOL is_wifi_hal_vap_private(UINT ap_index);
 bool is_wifi_hal_vap_hotspot_secure_2g(unsigned int ap_index);
 int get_private_2g_vap_index(void);
-/* The runtime role that OneWifi gives the secure 2.4 GHz hotspot VAP, repurposed as a private
- * VAP, in wifi_vap_info_t.repurposed_vap_name. OneWifi sets the same name (include/wifi_base.h). */
 #define WIFI_REPURPOSED_PRIVATE_2G_NAME "private_ssid_2g_compat"
 bool wifi_hal_is_private_2g_target(const wifi_vap_info_t *vap);
 bool wifi_hal_is_repurposed_private_2g(const wifi_vap_info_t *vap);

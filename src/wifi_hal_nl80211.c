@@ -4490,7 +4490,6 @@ int nl80211_set_mac(wifi_interface_info_t *interface)
     return 0;
 }
 
-/* if_name is the interface of a VAP that the repurposed private role involves */
 static bool wifi_hal_repurposed_role_interface(const char *if_name)
 {
     wifi_interface_info_t *interface;
@@ -4550,8 +4549,6 @@ int nl80211_remove_from_bridge(const char *if_name)
         return -1;
     }
 
-    /* The repurposed VAP can already be detached, including after removing an OVS port; any
-     * other interface is released as before. */
     if ((rtnl_link_get_master(device) != 0 || !wifi_hal_repurposed_role_interface(if_name)) &&
         rtnl_link_release(sk, device)) {
         wifi_hal_error_print("%s:%d:Unable to release interface:%s \n", __func__, __LINE__, if_name);
@@ -4727,13 +4724,6 @@ int nl80211_create_bridge(const char *if_name, const char *br_name)
     return 0;
 }
 
-/*
- * Only the HAL keeps the repurposed VAP in the private bridge: the bridge managers (bridgeUtils,
- * vlan_util_tchxb6.sh) never list it there, so that no firmware image can put the hotspot VAP
- * into the private bridge. A member sync of a bridge can therefore detach the repurposed VAP or
- * move it to the hotspot bridge. Each detach or move raises RTM_NEWLINK for the interface: while
- * its BSS runs, the interface is attached again to the bridge of its role.
- */
 static void wifi_hal_repurposed_keep_bridge(wifi_interface_info_t *interface)
 {
     const wifi_vap_info_t *vap = &interface->vap_info;
@@ -4756,7 +4746,6 @@ static void wifi_hal_repurposed_keep_bridge(wifi_interface_info_t *interface)
     if (strcmp(master, vap->bridge_name) == 0) {
         return;
     }
-    /* The master of an Open vSwitch port is the datapath, only OVS knows its bridge. */
     if (strcmp(master, "ovs-system") == 0 && ovs_if_get_br(ovs_brname, interface->name) == 0 &&
         strcmp(ovs_brname, vap->bridge_name) == 0) {
         return;
@@ -4765,7 +4754,6 @@ static void wifi_hal_repurposed_keep_bridge(wifi_interface_info_t *interface)
     wifi_hal_info_print("%s:%d: interface:%s is not in bridge:%s (master:'%s' ovs bridge:'%s'), "
         "attaching it again\n", __func__, __LINE__, interface->name, vap->bridge_name, master,
         ovs_brname);
-    /* A Linux bridge takes no interface that has a master. */
     if (master[0] != '\0' && strcmp(master, "ovs-system") != 0 &&
         nl80211_remove_from_bridge(interface->name) != RETURN_OK) {
         wifi_hal_error_print("%s:%d: interface:%s failed to leave bridge:%s\n", __func__, __LINE__,
@@ -10490,7 +10478,6 @@ int nl80211_create_interface(wifi_radio_info_t *radio, wifi_vap_info_t *vap, wif
                 __func__, __LINE__, intf->name, intf->mld_name);
         }
 #else /* !QCOM_ATH12K_PORT */
-        /* The repurposed VAP is set up once its bridge and security are in place. */
         if (!wifi_hal_is_repurposed_private_2g(vap)) {
             nl80211_interface_enable(intf->name, true);
         }

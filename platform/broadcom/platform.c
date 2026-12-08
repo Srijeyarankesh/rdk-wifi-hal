@@ -130,20 +130,15 @@ static void platform_set_eht(wifi_radio_index_t index, bool enable);
 typedef struct wl_runtime_params {
     char *param_name;
     char *param_val;
-    /* A per BSS setting: the driver default of a BSS (see platform_set_repurposed_bss_profile).
-     * NULL: a radio wide setting. */
     char *bss_default;
-    /* The WLC_SET ioctl of a per BSS setting, as the wl utility sets it; 0: an integer iovar of
-     * that name. */
     int bss_ioctl;
 }wl_runtime_params_t;
 
-/* Set on the private VAPs (set_wl_runtime_configs) and on the repurposed VAP. */
 static wl_runtime_params_t g_wl_runtime_params[] = {
     {"he color_collision", "0x7", NULL, 0},
-    {"nmode_protection_override", "0", "-1", 0},                           /* WLC_PROTECTION_AUTO */
-    {"protection_control", "0", "2", WLC_SET_PROTECTION_CONTROL},          /* WLC_PROTECTION_CTL_OVERLAP */
-    {"gmode_protection_control", "0", "2", WLC_SET_PROTECTION_CONTROL},    /* WLC_PROTECTION_CTL_OVERLAP */
+    {"nmode_protection_override", "0", "-1", 0},
+    {"protection_control", "0", "2", WLC_SET_PROTECTION_CONTROL},
+    {"gmode_protection_control", "0", "2", WLC_SET_PROTECTION_CONTROL},
 	{"keep_ap_up", "1", NULL, 0}
 };
 
@@ -640,8 +635,6 @@ int platform_bss_up(int vap_index, bool up)
     if (vap_index >= 0) {
         wifi_interface_info_t *interface = get_interface_by_vap_index(vap_index);
 
-        /* A failed role change (to or from the repurposed private role) leaves the target BSS
-         * stopped while _vap_enable may still be set; an unrelated update must not bring it up. */
         if (up && interface != NULL && interface->repurposed_role_involved &&
             wifi_hal_is_private_2g_target(&interface->vap_info) &&
             (!interface->vap_info.u.bss_info.enabled || !interface->bss_started)) {
@@ -944,7 +937,6 @@ static void update_mld_enable(int radio_index, int vap_index, bool vap_enabled)
  * So the kernel modules cannot read & restore the current radio/BSS states.
  * This function will bring the BSSes up/down according to the _vap_enable[].
  */
-/* Whether the VAP maps given to platform_vap_enable_update() hold the VAP. */
 static bool vap_maps_contain(const wifi_vap_info_map_t *vap_map, int vap_maps_count,
     unsigned int vap_index)
 {
@@ -1022,9 +1014,6 @@ static int platform_vap_enable_update(wifi_vap_info_map_t *vap_map, int vap_maps
                 __func__, i, _vap_enable[i]);
             if (platform_bss_up(i, _vap_enable[i]) != RETURN_OK) {
                 interface = get_interface_by_vap_index(i);
-                /* The repurposed VAP is applied fail closed (see wifi_hal_createVAP): the failure
-                 * is reported only for the maps that hold it, the other BSSes and the MLDs are
-                 * still brought up. */
                 if (interface != NULL &&
                     wifi_hal_is_repurposed_private_2g(&interface->vap_info) &&
                     vap_maps_contain(vap_map, vap_maps_count, i)) {
@@ -2564,9 +2553,6 @@ static int set_ap_bss_color_value(int apIndex, uint32_t bssColor)
     return 0;
 }
 
-/* The wlX.Y_<suffix> NVRAM that wlconf applies to a BSS: always named after its interface (for
- * example wl0.1 for the private and wl0.5 for the secure hotspot 2.4 GHz VAP on XB8 and XB10),
- * whatever names platform_create_vap() uses for its own NVRAM. */
 static char *platform_bss_nvram_get(unsigned int vap_index, const char *suffix)
 {
     char interface_name[16] = { 0 };
@@ -2580,11 +2566,9 @@ static char *platform_bss_nvram_get(unsigned int vap_index, const char *suffix)
     return wlcsm_nvram_get(nvram_name);
 #else
     return nvram_get(nvram_name);
-#endif // defined(WLDM_21_2)
+#endif
 }
 
-/* wl -i <ifname> mbo ap_enable <enable>: the mbo iovar with one 32 bit aligned XTLV, packed as the
- * wl utility packs it (wluc_mbo.c). */
 static int platform_set_mbo_ap_enable(char *ifname, int32_t enable)
 {
     uint8_t buf[sizeof(bcm_iov_buf_t) + BCM_XTLV_HDR_SIZE + sizeof(enable)];
@@ -2601,29 +2585,10 @@ static int platform_set_mbo_ap_enable(char *ifname, int32_t enable)
     return wl_iovar_set(ifname, "mbo", iov_buf, sizeof(bcm_iov_buf_t) + iov_buf->len);
 }
 
-/*
- * The repurposed VAP has every setting and capability of the private 2.4 GHz VAP except MLO and
- * steering. Its VAP configuration (OneWifi derives it from the private 2.4 GHz one) covers almost
- * all of it through the common path: isolation, maximum stations, beacon rate, management frame
- * control, security, bridge and VLAN, ACL. This applies the per BSS driver settings that are not
- * part of a VAP configuration and that the private VAPs get elsewhere:
- * - from the wlX.Y_ NVRAM which wlconf applies at boot, set by the platform scripts
- *   (wifi_nvram_upgrade.sh) for the private VAPs only:
- *   - mbo_enable: the driver MBO, enabled unless the NVRAM says otherwise,
- *   - txbf_bfe_cap: the beamformee capability, the driver default (AUTO) unless the NVRAM sets it
- *     (2 is the CMS data model default, which wlconf ignores),
- * - the per BSS settings of set_wl_runtime_configs() (11g/11n protection), whose radio wide
- *   settings already hold for the radio.
- *
- * The repurposed VAP takes the values of the private 2.4 GHz BSS and the target gets its own back
- * when the role ends (its wlconf values, the driver defaults of g_wl_runtime_params), so nothing
- * has to be remembered and NVRAM is not changed. Called while the BSS is stopped: txbf_bfe_cap can
- * only be set on a BSS that is down. A failure is logged and does not fail the role change.
- */
 void platform_set_repurposed_bss_profile(wifi_interface_info_t *interface,
     const wifi_vap_info_t *vap)
 {
-    int profile_index, mbo_enable = 1, bfe_cap = -1; /* -1: AUTO */
+    int profile_index, mbo_enable = 1, bfe_cap = -1;
     unsigned int i;
     bool role;
     char *value;
@@ -2846,8 +2811,6 @@ int platform_create_vap(wifi_radio_index_t r_index, wifi_vap_info_map_t *map)
                 wifi_hal_info_print("%s is repurposed to %s hence not setting in nvram \n",map->vap_array[index].vap_name,map->vap_array[index].repurposed_vap_name);
             }
 
-            /* the WPS of the repurposed vap runs in hostapd with the private vaps only: in
-             * NVRAM it has no WPS, so wps_pbcd never takes it for the WPS interface of its radio */
             nvram_wps = map->vap_array[index].u.bss_info.wps;
             if (wifi_hal_is_repurposed_private_2g(&map->vap_array[index])) {
                 memset(&nvram_wps, 0, sizeof(nvram_wps));
@@ -3010,8 +2973,6 @@ int platform_create_vap(wifi_radio_index_t r_index, wifi_vap_info_map_t *map)
 #endif /* FEATURE_HOSTAP_MGMT_FRAME_CTRL */
 
     if (_platform_init_done) {
-        /* Bring all VAPs up, including MLDs; RETURN_ERR reports that the repurposed VAP of this
-         * map did not come up. The beacons of the map are updated in any case. */
         if (platform_vap_enable_update(map, 1, -1, NULL) == RETURN_ERR) {
             wifi_hal_error_print("%s:%d: radio index:%d repurposed VAP not brought up\n", __func__,
                 __LINE__, r_index);

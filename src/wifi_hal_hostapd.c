@@ -1059,8 +1059,6 @@ static bool wifi_hal_is_wps_enabled(wifi_radio_info_t *radio, wifi_vap_info_t *v
         radio->oper_param.band != WIFI_FREQUENCY_6_BAND;
 }
 
-/* The VAP family of the WPS device of a VAP (UUID, RF bands): its own name prefix, the one of the
- * private VAPs for the repurposed VAP */
 static int wifi_hal_get_wps_vap_type(wifi_vap_info_t *vap, wifi_vap_type_t vap_type)
 {
     wifi_interface_info_t *interface;
@@ -1091,7 +1089,6 @@ static void wifi_hal_wps_init(wifi_radio_info_t *radio, wifi_vap_info_t *vap,
     conf->wps_state = 0;
     conf->wps_rf_bands = 0;
 
-    /* the UUID of the target is the one of the role it has now: derived again below */
     if (wifi_hal_is_private_2g_target(vap) &&
         ((interface = get_interface_by_vap_index(vap->vap_index)) != NULL) &&
         interface->repurposed_role_involved) {
@@ -1386,7 +1383,6 @@ int update_hostap_bss(wifi_interface_info_t *interface)
     // connected_building_enabled
     if (is_wifi_hal_vap_hotspot_from_interfacename(conf->iface)) {
 #ifndef QCOM_ATH12K_PORT
-        /* A hotspot feature: the repurposed VAP has none, like the private VAPs. */
         conf->connected_building_avp = !wifi_hal_is_repurposed_private_2g(vap) &&
             vap->u.bss_info.connected_building_enabled;
         wifi_hal_info_print("%s:%d:connected_building_enabled is %d and ifacename is %s\n", __func__, __LINE__, conf->connected_building_avp, conf->iface);

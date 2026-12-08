@@ -1402,8 +1402,6 @@ static void wifi_hal_private_2g_apply_failed(wifi_interface_info_t *interface, c
     }
     wifi_hal_error_print("%s:%d: interface:%s role change failed (%s): BSS stopped, unbridged and "
         "disabled\n", __func__, __LINE__, interface->name, step);
-    /* Disabled first: the link events of the unbridging must not attach it again, also when the
-     * BSS could not be stopped (wifi_hal_repurposed_keep_bridge()). */
     interface->vap_info.u.bss_info.enabled = false;
     if (interface->bss_started) {
         reload_interface(interface);
@@ -1413,9 +1411,6 @@ static void wifi_hal_private_2g_apply_failed(wifi_interface_info_t *interface, c
     interface->in_reconf = false;
 }
 
-/* Called after interface mode/hostap configuration and before start_bss, like
- * restart_interface(): set_ap is skipped while in_reconf. The ACL is set once the BSS runs, as
- * the driver takes it only from a started AP. */
 static int wifi_hal_private_2g_activate(wifi_interface_info_t *interface,
     const wifi_radio_info_t *radio)
 {
@@ -1534,8 +1529,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
     if (map->num_vaps > MAX_NUM_VAP_PER_RADIO) {
         return WIFI_HAL_INVALID_ARGUMENTS;
     }
-    /* A map with the repurposed private role is validated before platform hooks or interfaces
-     * can be changed; the role must name the secure 2.4 GHz hotspot VAP of this radio. */
     for (i = 0; i < map->num_vaps; i++) {
         vap = &map->vap_array[i];
         if (strncmp(vap->repurposed_vap_name, WIFI_REPURPOSED_PRIVATE_2G_NAME,
@@ -1603,7 +1596,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
 
     for (i = 0; i < map->num_vaps; i++) {
         vap = &map->vap_array[i];
-        /* A map with the repurposed private role was validated as a whole above. */
         if (!repurposed_request && vap->vap_mode == wifi_vap_mode_ap) {
             if (validate_wifi_interface_vap_info_params(vap, msg, sizeof(msg)) != RETURN_OK) {
                 wifi_hal_error_print("%s:%d:Failed to validate interface vap_info params for "
@@ -1626,7 +1618,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
             vap->vap_index, vap->vap_name);
 
         interface = get_interface_by_vap_index(vap->vap_index);
-        /* The target takes or leaves the repurposed private role. */
         repurposed_apply = wifi_hal_is_repurposed_private_2g(vap) ||
             (interface != NULL && wifi_hal_is_repurposed_private_2g(&interface->vap_info));
         if (repurposed_apply) {
@@ -1659,9 +1650,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
             char accelerated_ifname[IFNAMSIZ];
 #endif
             interface->repurposed_role_involved = true;
-            /* Stop the BSS and release its hostap security state before it moves to the
-             * other bridge and security profile. Taking the interface down below also stops an AP
-             * that the disable request could not. */
             if (interface->bss_started && reload_interface(interface) != RETURN_OK) {
                 failed_step = "stop the BSS";
                 goto vap_apply_failed;
@@ -1679,7 +1667,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
                 goto vap_apply_failed;
             }
 #endif
-            /* While the BSS is down: the per BSS driver settings of its new role. */
             if ((set_repurposed_bss_profile_fn = get_platform_set_repurposed_bss_profile_fn()) !=
                 NULL) {
                 set_repurposed_bss_profile_fn(interface, vap);
@@ -2054,8 +2041,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
             }
 #endif // EASY_MESH_NODE && BANANA_PI_PORT
 #ifdef NL80211_ACL
-            /* A repurposed BSS always takes the list of its new role. The driver accepts it only
-             * from a started AP. */
             if (repurposed_apply && interface->bss_started) {
                 if (nl80211_set_acl(interface) != RETURN_OK) {
                     failed_step = "set the ACL";
@@ -2125,7 +2110,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
         }
 #endif
         if (repurposed_apply) {
-            // out of the role once the target left it: the hotspot VAP of before again
             interface->repurposed_role_involved = wifi_hal_is_repurposed_private_2g(vap);
             wifi_hal_info_print("%s:%d: vap index:%d interface:%s role change applied: role:%d "
                 "bss_started:%d enabled:%d bridge:'%s'\n", __func__, __LINE__, vap->vap_index,
@@ -2135,7 +2119,6 @@ INT wifi_hal_createVAP(wifi_radio_index_t index, wifi_vap_info_map_t *map)
         continue;
 
     vap_apply_failed:
-        /* Fail closed for the target; the caller can reapply its old VAP map. */
         wifi_hal_private_2g_apply_failed(interface, failed_step);
         return RETURN_ERR;
     }
